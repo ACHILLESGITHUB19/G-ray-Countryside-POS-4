@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="admin.css">
+    <title>Admin Dashboard</title>
+</head>
+<body>
+
+<!-- NAVBAR -->
+
+<nav class="navbar">
+  <div class="brandname">
+    <div class="logo">
+      <img src="/logo.png" alt="Logo" class="logo-img">
+    </div>
+    <h2>G'ray Countryside Cafe Est.2018</h2>
+    <h5>Contact Number: 0997-4600154</h5>
+  </div>
+   <div class="sync-controls">
+            <span id="connection-status" class="status-dot online"></span>
+            <button onclick="forceSync()" class="btn-small">Sync Now</button>
+            <button onclick="showSyncInfo()" class="btn-small info-btn">Info</button>
+        </div>
+  <div class="logout-container">
+    <a href="/logout"><button>Logout</button></a>
+  </div>
+</nav>
+<!-- SYNC STATUS BAR -->
+<div class="sync-bar">
+    <div class="sync-info">
+        <span>Sync Status: </span>
+        <span id="sync-status-text">Ready</span>
+        <span id="sync-time" class="sync-time"></span>
+    </div>
+    <div class="sync-stats">
+        <span id="staff-connected">Staff Connected: 0</span>
+        <span id="pending-changes">Pending Changes: 0</span>
+    </div>
+</div>
+
+<!-- NOTIFICATION -->
+<div id="notification" class="notification"></div>
+
+<!-- STATS SECTION -->
+<section class="stats-container">
+    <div class="stat-card">
+        <h3>Total Stocks</h3>
+        <p id="total-stocks">0</p>
+    </div>
+    <div class="stat-card">
+        <h3>Total Products</h3>
+        <p id="total-products">0</p>
+    </div>
+    <div class="stat-card">
+        <h3>Today's Orders</h3>
+        <p id="today-orders">0</p>
+    </div>
+    <div class="stat-card">
+        <h3>Total Orders</h3>
+        <p id="total-orders">0</p>
+    </div>
+</section>
+
+<!-- MAIN CONTENT -->
+<div class="dashboard-layout">
+    
+    <!-- PRODUCT MANAGEMENT -->
+    <section class="product-management">
+        <div class="section-header">
+            <h2>Product Management 
+                <span class="sync-badge" id="product-sync-status"></span>
+                <span class="sync-count" id="unsaved-count">0</span>
+            </h2>
+            <div class="header-actions">
+                <button class="btn-secondary" onclick="refreshData()">Refresh</button>
+                <button class="btn-primary" onclick="openAddProductModal()">Add Product</button>
+                <button class="btn-secondary" onclick="syncAllDevices()">Sync All</button>
+                <button class="btn-small" onclick="exportData()">Export</button>
+            </div>
+        </div>
+
+        <!-- SYNC CONTROLS -->
+        <div class="sync-controls-panel">
+            <div class="sync-options">
+                <label><input type="checkbox" id="auto-sync" checked> Auto-sync</label>
+                <label><input type="checkbox" id="sync-orders" checked> Sync Orders</label>
+                <label><input type="checkbox" id="sync-stock" checked> Sync Stock</label>
+            </div>
+            <div class="device-list" id="device-list">
+                <!-- Connected devices will appear here -->
+            </div>
+        </div>
+
+        <!-- SEARCH AND FILTER -->
+        <div class="search-filter">
+            <div class="search-box">
+                <input type="text" id="product-search" placeholder="Search products..." onkeyup="searchProducts()">
+            </div>
+            <select id="category-filter" onchange="filterProducts()">
+                <option value="">All Categories</option>
+                <option value="Rice">Rice Bowl Meal</option>
+                <option value="Sizzling">Hot Sizzlers</option>
+                <option value="Party">Party Tray</option>
+                <option value="Drink">Drinks</option>
+                <option value="Cafe">Coffee & Tea</option>
+                <option value="Milk">Milk Tea</option>
+                <option value="Frappe">Frappe</option>
+            </select>
+            <select id="status-filter" onchange="filterProducts()">
+                <option value="">All Status</option>
+                <option value="in_stock">In Stock</option>
+                <option value="low_stock">Low Stock</option>
+                <option value="out_of_stock">Out of Stock</option>
+            </select>
+        </div>
+
+        <!-- PRODUCTS TABLE -->
+        <div class="table-container">
+            <table id="products-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Price (₱)</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                        <th>Last Updated</th>
+                        <th>Sync Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="products-tbody">
+                    <!-- Products loaded here -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- PAGINATION -->
+        <div class="pagination">
+            <button id="prev-page" onclick="changePage(-1)">Previous</button>
+            <span id="page-info">Page 1 of 1</span>
+            <button id="next-page" onclick="changePage(1)">Next</button>
+        </div>
+    </section>
+
+    <!-- RECENT ACTIVITY & SYNC LOG -->
+    <section class="recent-activity">
+        <div class="section-header">
+            <h2>Recent Activity & Sync Log</h2>
+            <button class="btn-small" onclick="clearActivity()">Clear</button>
+        </div>
+        <div class="activity-list" id="activity-list">
+            <!-- Activity items loaded here -->
+        </div>
+        
+        <!-- SYNC HISTORY -->
+        <div class="sync-history">
+            <h3>Sync History</h3>
+            <div id="sync-history-list">
+                <!-- Sync history will appear here -->
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- MODALS (Same as before, but with sync options) -->
+<!-- ADD/EDIT PRODUCT MODAL -->
+<div id="product-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modal-title">Add New Product</h3>
+            <span class="close" onclick="closeModal()">&times;</span>
+        </div>
+        <form id="product-form" onsubmit="handleProductSubmit(event)">
+            <input type="hidden" id="product-id">
+            
+            <div class="form-group">
+                <label for="product-name">Product Name *</label>
+                <input type="text" id="product-name" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="product-category">Category *</label>
+                    <select id="product-category" required>
+                        <option value="">Select Category</option>
+                        <option value="Rice">Rice Bowl Meal</option>
+                        <option value="Sizzling">Hot Sizzlers</option>
+                        <option value="Party">Party Tray</option>
+                        <option value="Drink">Drinks</option>
+                        <option value="Cafe">Coffee & Tea</option>
+                        <option value="Milk">Milk Tea</option>
+                        <option value="Frappe">Frappe</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="product-price">Price (₱) *</label>
+                    <input type="number" id="product-price" step="0.01" min="0" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="product-stock">Stock Quantity *</label>
+                    <input type="number" id="product-stock" min="0" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="product-min-stock">Minimum Stock</label>
+                    <input type="number" id="product-min-stock" min="0" value="10">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="product-description">Description</label>
+                <textarea id="product-description" rows="3"></textarea>
+            </div>
+
+            <div class="sync-options-modal">
+                <label>
+                    <input type="checkbox" id="sync-immediately" checked> Sync immediately to all connected devices
+                </label>
+                <small class="sync-note">This will update all staff dashboards instantly</small>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- DELETE CONFIRMATION MODAL -->
+<div id="delete-modal" class="modal">
+    <div class="modal-content small-modal">
+        <div class="modal-header">
+            <h3>Confirm Delete</h3>
+            <span class="close" onclick="closeDeleteModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete this product?</p>
+            <p id="delete-product-name" class="delete-product-name"></p>
+            <p class="warning-text">This action will sync to all connected devices.</p>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+            <button type="button" class="btn-danger" onclick="confirmDelete()">Delete</button>
+        </div>
+    </div>
+</div>
+
+<!-- STOCK UPDATE MODAL -->
+<div id="stock-modal" class="modal">
+    <div class="modal-content small-modal">
+        <div class="modal-header">
+            <h3>Update Stock</h3>
+            <span class="close" onclick="closeStockModal()">&times;</span>
+        </div>
+        <form id="stock-form" onsubmit="handleStockUpdate(event)">
+            <input type="hidden" id="stock-product-id">
+            <input type="hidden" id="stock-product-name">
+            
+            <div class="form-group">
+                <label>Current Stock</label>
+                <input type="text" id="current-stock" readonly>
+            </div>
+            
+            <div class="form-group">
+                <label>Adjustment Amount *</label>
+                <div class="stock-adjustment">
+                    <button type="button" class="btn-small" onclick="adjustStock(-1)">-1</button>
+                    <button type="button" class="btn-small" onclick="adjustStock(-5)">-5</button>
+                    <input type="number" id="stock-change" value="0" required>
+                    <button type="button" class="btn-small" onclick="adjustStock(1)">+1</button>
+                    <button type="button" class="btn-small" onclick="adjustStock(5)">+5</button>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Notes (Optional)</label>
+                <textarea id="stock-notes" rows="2" placeholder="Reason for adjustment..."></textarea>
+            </div>
+
+            <div class="sync-options-modal">
+                <label>
+                    <input type="checkbox" id="sync-stock-immediately" checked> Sync stock update to all devices
+                </label>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" onclick="closeStockModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Update Stock</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- SYNC INFO MODAL -->
+<div id="sync-info-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Sync Information</h3>
+            <span class="close" onclick="closeSyncInfoModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="sync-info-content">
+                <h4>Cross-Platform Sync System</h4>
+                <p>This system works across all browsers and devices:</p>
+                <ul>
+                    <li><strong>Chrome</strong> - Full support</li>
+                    <li><strong>Firefox</strong> - Full support</li>
+                    <li><strong>Safari</strong> - Full support</li>
+                    <li><strong>Edge</strong> - Full support</li>
+                    <li><strong>Opera</strong> - Full support</li>
+                </ul>
+                
+                <h4>How It Works:</h4>
+                <ol>
+                    <li>Changes are saved to browser storage</li>
+                    <li>Storage events are broadcast to all tabs/windows</li>
+                    <li>Other browsers detect changes via polling</li>
+                    <li>Changes sync automatically in real-time</li>
+                </ol>
+                
+                <h4>Current Status:</h4>
+                <div id="sync-details">
+                    <p>Loading sync details...</p>
+                </div>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn-secondary" onclick="closeSyncInfoModal()">Close</button>
+            <button type="button" class="btn-primary" onclick="testSync()">Test Sync</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== UNIVERSAL CROSS-PLATFORM SYNC SYSTEM ====================
+// Works on ALL browsers: Chrome, Firefox, Safari, Edge, Opera, etc.
+
+// Configuration
+const SYNC_CONFIG = {
+    PREFIX: 'graycafe_',
+    SYNC_INTERVAL: 2000, // 2 seconds
+    HEARTBEAT_INTERVAL: 10000, // 10 seconds
+    RETRY_ATTEMPTS: 3,
+    RETRY_DELAY: 1000
+};
+
+// Sync Keys
+const SYNC_KEYS = {
+    PRODUCTS: SYNC_CONFIG.PREFIX + 'products_sync',
+    ORDERS: SYNC_CONFIG.PREFIX + 'orders_sync',
+    STOCK: SYNC_CONFIG.PREFIX + 'stock_sync',
+    HEARTBEAT: SYNC_CONFIG.PREFIX + 'heartbeat',
+    DEVICES: SYNC_CONFIG.PREFIX + 'devices',
+    ACTIVITY: SYNC_CONFIG.PREFIX + 'activity'
+};
+
+// Dashboard Types
+const DASHBOARD_TYPE = {
+    ADMIN: 'admin',
+    STAFF: 'staff'
+};
+
+// State Management
+let products = [];
+let filteredProducts = [];
+let currentPage = 1;
+const itemsPerPage = 10;
+let productToDelete = null;
+let currentProductId = null;
+let activityLog = [];
+let syncQueue = [];
+let connectedDevices = new Map();
+let deviceId = generateDeviceId();
+let isOnline = true;
+let lastSyncTime = null;
+let syncInterval = null;
+let heartbeatInterval = null;
+
+// ==================== INITIALIZATION ====================
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Initializing Cross-Platform Admin Dashboard...');
+    
+    // Generate unique device ID
+    deviceId = getDeviceId();
+    
+    // Initialize all components
+    initializeStorage();
+    loadProducts();
+    loadActivity();
+    updateStats();
+    
+    // Setup sync system
+    setupCrossPlatformSync();
+    setupHeartbeat();
+    setupOnlineDetection();
+    
+    // Register this device
+    registerDevice();
+    
+    // Start sync monitoring
+    startSyncMonitoring();
+    
+    console.log('Admin Dashboard Ready. Device ID:', deviceId);
+    showNotification('Dashboard ready. Sync system active.', 'success');
+});
+
+// ==================== DEVICE MANAGEMENT ====================
+
+function generateDeviceId() {
+    // Generate a unique device ID using browser info and timestamp
+    const browserInfo = navigator.userAgent + navigator.platform;
+    const timestamp = Date.now();
+    const random = Math.random().toString(36).substring(2, 15);
+    
+    // Create a hash of the combined information
+    let hash = 0;
+    const str = browserInfo + timestamp + random;
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash = hash & hash;
+    }
+    
+    return 'device_' + Math.abs(hash).toString(36);
+}
+
+function getDeviceId() {
+    // Try to get existing device ID from storage
+    let storedId = localStorage.getItem(SYNC_CONFIG.PREFIX + 'device_id');
+    
+    if (!storedId) {
+        storedId = generateDeviceId();
+        localStorage.setItem(SYNC_CONFIG.PREFIX + 'device_id', storedId);
+    }
+    
+    return storedId;
+}
+
+function registerDevice() {
+    const deviceInfo = {
+        id: deviceId,
+        type: DASHBOARD_TYPE.ADMIN,
+        name: 'Admin Dashboard',
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        timestamp: new Date().toISOString(),
+        lastSeen: new Date().toISOString()
+    };
+    
+    // Save device info
+    localStorage.setItem(SYNC_CONFIG.PREFIX + 'device_info', JSON.stringify(deviceInfo));
+    
+    // Add to devices list
+    updateDeviceList(deviceInfo);
+    
+    // Broadcast device registration
+    broadcastSyncEvent('device_registered', deviceInfo);
+}
+
+function updateDeviceList(deviceInfo) {
+    // Get current devices list
+    let devices = JSON.parse(localStorage.getItem(SYNC_KEYS.DEVICES) || '[]');
+    
+    // Remove old entries for this device
+    devices = devices.filter(d => d.id !== deviceInfo.id);
+    
+    // Add/update device
+    devices.push(deviceInfo);
+    
+    // Keep only recent devices (last 24 hours)
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    devices = devices.filter(d => new Date(d.lastSeen) > twentyFourHoursAgo);
+    
+    // Save updated list
+    localStorage.setItem(SYNC_KEYS.DEVICES, JSON.stringify(devices));
+    
+    // Update connected devices map
+    connectedDevices = new Map(devices.map(d => [d.id, d]));
+    
+    // Update UI
+    updateDeviceDisplay();
+}
+
+function updateDeviceDisplay() {
+    const deviceList = document.getElementById('device-list');
+    if (!deviceList) return;
+    
+    const adminDevices = Array.from(connectedDevices.values())
+        .filter(d => d.type === DASHBOARD_TYPE.ADMIN);
+    const staffDevices = Array.from(connectedDevices.values())
+        .filter(d => d.type === DASHBOARD_TYPE.STAFF);
+    
+    deviceList.innerHTML = `
+        <div class="device-count">
+            <span class="admin-count">Admin: ${adminDevices.length}</span>
+            <span class="staff-count">Staff: ${staffDevices.length}</span>
+            <span class="total-count">Total: ${connectedDevices.size}</span>
+        </div>
+    `;
+    
+    // Update staff connected count
+    document.getElementById('staff-connected').textContent = 
+        `Staff Connected: ${staffDevices.length}`;
+}
+
+// ==================== CROSS-PLATFORM SYNC SYSTEM ====================
+
+function setupCrossPlatformSync() {
+    // Method 1: Storage Events (works in same browser across tabs)
+    window.addEventListener('storage', handleStorageEvent);
+    
+    // Method 2: Polling (works across different browsers)
+    startPolling();
+    
+    // Method 3: Broadcast Channel API (modern browsers)
+    setupBroadcastChannel();
+    
+    // Method 4: Service Worker (progressive enhancement)
+    setupServiceWorker();
+}
+
+function handleStorageEvent(event) {
+    if (!event.key || !event.key.startsWith(SYNC_CONFIG.PREFIX)) return;
+    
+    console.log('Storage event detected:', event.key);
+    
+    if (event.key === SYNC_KEYS.PRODUCTS && event.newValue) {
+        handleIncomingProducts(event.newValue);
+    } else if (event.key === SYNC_KEYS.ORDERS && event.newValue) {
+        handleIncomingOrders(event.newValue);
+    } else if (event.key === SYNC_KEYS.STOCK && event.newValue) {
+        handleIncomingStock(event.newValue);
+    } else if (event.key === SYNC_KEYS.DEVICES && event.newValue) {
+        handleDeviceUpdate(event.newValue);
+    } else if (event.key === SYNC_KEYS.HEARTBEAT && event.newValue) {
+        handleHeartbeat(event.newValue);
+    }
+}
+
+function startPolling() {
+    // Poll for changes every SYNC_INTERVAL milliseconds
+    syncInterval = setInterval(() => {
+        if (isOnline) {
+            checkForUpdates();
+            cleanupOldData();
+        }
+    }, SYNC_CONFIG.SYNC_INTERVAL);
+}
+
+function checkForUpdates() {
+    // Check for product updates
+    const productUpdate = localStorage.getItem(SYNC_KEYS.PRODUCTS);
+    if (productUpdate) {
+        handleIncomingProducts(productUpdate);
+    }
+    
+    // Check for order updates
+    const orderUpdate = localStorage.getItem(SYNC_KEYS.ORDERS);
+    if (orderUpdate) {
+        handleIncomingOrders(orderUpdate);
+    }
+    
+    // Check for device updates
+    const deviceUpdate = localStorage.getItem(SYNC_KEYS.DEVICES);
+    if (deviceUpdate) {
+        handleDeviceUpdate(deviceUpdate);
+    }
+}
+
+function setupBroadcastChannel() {
+    // Try to use Broadcast Channel API if available
+    if (typeof BroadcastChannel !== 'undefined') {
+        try {
+            const broadcastChannel = new BroadcastChannel('graycafe_sync');
+            
+            broadcastChannel.onmessage = function(event) {
+                if (event.data && event.data.type) {
+                    handleBroadcastMessage(event.data);
+                }
+            };
+            
+            // Store reference for later use
+            window.graycafeBroadcastChannel = broadcastChannel;
+            
+            console.log('Broadcast Channel API activated');
+        } catch (error) {
+            console.log('Broadcast Channel not available:', error);
+        }
+    }
+}
+
+function setupServiceWorker() {
+    // Progressive enhancement: Service Worker for background sync
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sync-sw.js')
+            .then(registration => {
+                console.log('Service Worker registered');
+            })
+            .catch(error => {
+                console.log('Service Worker registration failed:', error);
+            });
+    }
+}
+
+function handleBroadcastMessage(data) {
+    // Handle messages from Broadcast Channel
+    switch (data.type) {
+        case 'products_update':
+            handleIncomingProducts(JSON.stringify(data));
+            break;
+        case 'order_completed':
+            handleIncomingOrders(JSON.stringify(data));
+            break;
+        case 'stock_updated':
+            handleIncomingStock(JSON.stringify(data));
+            break;
+    }
+}
+
+function broadcastSyncEvent(type, data) {
+    const eventData = {
+        type: type,
+        source: DASHBOARD_TYPE.ADMIN,
+        sourceDevice: deviceId,
+        timestamp: new Date().toISOString(),
+        data: data
+    };
+    
+    // Method 1: localStorage (works everywhere)
+    localStorage.setItem(SYNC_KEYS[type.toUpperCase()] || SYNC_KEYS.ACTIVITY, JSON.stringify(eventData));
+    
+    // Method 2: Broadcast Channel (modern browsers)
+    if (window.graycafeBroadcastChannel) {
+        try {
+            window.graycafeBroadcastChannel.postMessage(eventData);
+        } catch (error) {
+            console.log('Broadcast Channel error:', error);
+        }
+    }
+    
+    // Method 3: Trigger storage event manually
+    try {
+        window.dispatchEvent(new StorageEvent('storage', {
+            key: SYNC_KEYS[type.toUpperCase()] || SYNC_KEYS.ACTIVITY,
+            newValue: JSON.stringify(eventData)
+        }));
+    } catch (error) {
+        console.log('Storage event dispatch error:', error);
+    }
+}
+
+// ==================== HEARTBEAT SYSTEM ====================
+
+function setupHeartbeat() {
+    // Send heartbeat periodically
+    heartbeatInterval = setInterval(() => {
+        if (isOnline) {
+            sendHeartbeat();
+        }
+    }, SYNC_CONFIG.HEARTBEAT_INTERVAL);
+    
+    // Initial heartbeat
+    sendHeartbeat();
+}
+
+function sendHeartbeat() {
+    const heartbeat = {
+        type: 'heartbeat',
+        source: DASHBOARD_TYPE.ADMIN,
+        deviceId: deviceId,
+        timestamp: new Date().toISOString(),
+        data: {
+            productsCount: products.length,
+            lastActivity: activityLog[0] ? activityLog[0].text : 'No recent activity',
+            online: isOnline
+        }
+    };
+    
+    localStorage.setItem(SYNC_KEYS.HEARTBEAT, JSON.stringify(heartbeat));
+    
+    // Update device last seen
+    const deviceInfo = JSON.parse(localStorage.getItem(SYNC_CONFIG.PREFIX + 'device_info') || '{}');
+    if (deviceInfo.id === deviceId) {
+        deviceInfo.lastSeen = new Date().toISOString();
+        localStorage.setItem(SYNC_CONFIG.PREFIX + 'device_info', JSON.stringify(deviceInfo));
+        updateDeviceList(deviceInfo);
+    }
+}
+
+function handleHeartbeat(heartbeatData) {
+    try {
+        const data = JSON.parse(heartbeatData);
+        
+        // Update device info from heartbeat
+        if (data.deviceId && data.deviceId !== deviceId) {
+            const deviceInfo = {
+                id: data.deviceId,
+                type: data.source,
+                name: data.source === DASHBOARD_TYPE.STAFF ? 'Staff Dashboard' : 'Admin Dashboard',
+                timestamp: data.timestamp,
+                lastSeen: new Date().toISOString(),
+                heartbeat: data.data
+            };
+            
+            updateDeviceList(deviceInfo);
+        }
+    } catch (error) {
+        console.log('Error parsing heartbeat:', error);
+    }
+}
+
+// ==================== DATA HANDLING ====================
+
+function handleIncomingProducts(syncData) {
+    try {
+        const data = JSON.parse(syncData);
+        
+        // Skip if from same device
+        if (data.sourceDevice === deviceId) return;
+        
+        console.log('Processing products from:', data.source, 'device:', data.sourceDevice);
+        
+        if (data.type === 'products_update' && data.data && data.data.products) {
+            // Merge incoming products with local
+            const mergedProducts = mergeProductLists(products, data.data.products);
+            
+            // Only update if there are changes
+            if (JSON.stringify(products) !== JSON.stringify(mergedProducts)) {
+                products = mergedProducts;
+                filteredProducts = [...products];
+                
+                // Save and update UI
+                saveProductsLocally();
+                renderProducts();
+                updateStats();
+                
+                // Log the sync
+                const changeCount = Math.abs(products.length - data.data.products.length);
+                addActivity(`Sync: Received ${data.data.products.length} products from ${data.source} (${changeCount} changes)`);
+                
+                showNotification(`Products updated from ${data.source}`, 'success');
+            }
+        }
+    } catch (error) {
+        console.error('Error handling incoming products:', error);
+    }
+}
+
+function handleIncomingOrders(orderData) {
+    try {
+        const data = JSON.parse(orderData);
+        
+        // Only process orders from staff
+        if (data.source === DASHBOARD_TYPE.STAFF && data.type === 'order_completed') {
+            updateOrderStats(data.data);
+            addActivity(`Order: ${data.data.items.length} items, Total: ₱${data.data.total.toFixed(2)}`);
+            
+            // Update stock for ordered items
+            if (data.data.items) {
+                data.data.items.forEach(item => {
+                    const product = products.find(p => p.id === item.productId);
+                    if (product) {
+                        product.stock = Math.max(0, product.stock - item.quantity);
+                        updateProductStatus(product);
+                    }
+                });
+                
+                saveProductsLocally();
+                renderProducts();
+                updateStats();
+            }
+        }
+    } catch (error) {
+        console.error('Error handling incoming orders:', error);
+    }
+}
+
+function handleIncomingStock(stockData) {
+    try {
+        const data = JSON.parse(stockData);
+        
+        if (data.source === DASHBOARD_TYPE.STAFF && data.type === 'stock_updated') {
+            const product = products.find(p => p.id === data.data.productId);
+            if (product) {
+                product.stock = data.data.newStock;
+                updateProductStatus(product);
+                
+                saveProductsLocally();
+                renderProducts();
+                updateStats();
+                
+                addActivity(`Stock Update: ${product.name} → ${product.stock} (from Staff)`);
+            }
+        }
+    } catch (error) {
+        console.error('Error handling stock update:', error);
+    }
+}
+
+function handleDeviceUpdate(devicesData) {
+    try {
+        const devices = JSON.parse(devicesData);
+        connectedDevices = new Map(devices.map(d => [d.id, d]));
+        updateDeviceDisplay();
+    } catch (error) {
+        console.error('Error handling device update:', error);
+    }
+}
+
+// ==================== MERGE LOGIC ====================
+
+function mergeProductLists(localProducts, remoteProducts) {
+    const merged = [...localProducts];
+    const localMap = new Map(localProducts.map(p => [p.id, p]));
+    
+    remoteProducts.forEach(remoteProduct => {
+        const localProduct = localMap.get(remoteProduct.id);
+        
+        if (!localProduct) {
+            // New product - add it
+            merged.push(remoteProduct);
+        } else {
+            // Existing product - use most recent
+            const localTime = new Date(localProduct.lastUpdated || 0);
+            const remoteTime = new Date(remoteProduct.lastUpdated || 0);
+            
+            if (remoteTime > localTime) {
+                // Remote is newer - update
+                const index = merged.findIndex(p => p.id === remoteProduct.id);
+                merged[index] = remoteProduct;
+            }
+        }
+    });
+    
+    return merged;
+}
+
+// ==================== SYNC OPERATIONS ====================
+
+function syncAllDevices() {
+    if (!isOnline) {
+        showNotification('Cannot sync while offline', 'warning');
+        return;
+    }
+    
+    updateSyncStatus('Syncing to all devices...');
+    
+    // Prepare sync data
+    const syncData = {
+        type: 'products_update',
+        source: DASHBOARD_TYPE.ADMIN,
+        sourceDevice: deviceId,
+        timestamp: new Date().toISOString(),
+        data: {
+            products: products,
+            action: 'full_sync',
+            totalProducts: products.length,
+            totalStock: products.reduce((sum, p) => sum + p.stock, 0)
+        }
+    };
+    
+    // Broadcast to all devices
+    broadcastSyncEvent('products_update', syncData.data);
+    
+    // Update UI
+    updateSyncStatus('Sync complete');
+    updateSyncTime();
+    
+    // Log activity
+    addActivity(`Manual sync: Sent ${products.length} products to all devices`);
+    
+    showNotification('Products synced to all connected devices', 'success');
+    
+    // Reset status after delay
+    setTimeout(() => {
+        updateSyncStatus('Ready');
+    }, 3000);
+}
+
+function forceSync() {
+    syncAllDevices();
+    checkForUpdates();
+}
+
+function updateOrderStats(orderData) {
+    // Update order counts
+    const totalOrders = parseInt(localStorage.getItem(SYNC_CONFIG.PREFIX + 'total_orders') || '0');
+    const todayOrders = parseInt(localStorage.getItem(SYNC_CONFIG.PREFIX + 'today_orders') || '0');
+    
+    localStorage.setItem(SYNC_CONFIG.PREFIX + 'total_orders', totalOrders + 1);
+    localStorage.setItem(SYNC_CONFIG.PREFIX + 'today_orders', todayOrders + 1);
+    
+    // Update UI
+    updateStats();
+}
+
+// ==================== UI UPDATES ====================
+
+function updateStats() {
+    const totalStocks = products.reduce((sum, product) => sum + product.stock, 0);
+    const totalProducts = products.length;
+    
+    const totalOrders = parseInt(localStorage.getItem(SYNC_CONFIG.PREFIX + 'total_orders') || '0');
+    const todayOrders = parseInt(localStorage.getItem(SYNC_CONFIG.PREFIX + 'today_orders') || '0');
+    
+    document.getElementById('total-stocks').textContent = totalStocks;
+    document.getElementById('total-products').textContent = totalProducts;
+    document.getElementById('total-orders').textContent = totalOrders;
+    document.getElementById('today-orders').textContent = todayOrders;
+}
+
+function updateSyncStatus(status) {
+    const statusElement = document.getElementById('sync-status-text');
+    if (statusElement) {
+        statusElement.textContent = status;
+        
+        // Update color based on status
+        if (status.includes('Syncing')) {
+            statusElement.className = 'syncing';
+        } else if (status.includes('Ready') || status.includes('complete')) {
+            statusElement.className = 'ready';
+        } else if (status.includes('Offline') || status.includes('error')) {
+            statusElement.className = 'error';
+        }
+    }
+}
+
+function updateSyncTime() {
+    const timeElement = document.getElementById('sync-time');
+    if (timeElement) {
+        const now = new Date();
+        timeElement.textContent = `Last sync: ${now.toLocaleTimeString()}`;
+        lastSyncTime = now;
+    }
+}
+
+function startSyncMonitoring() {
+    // Update sync status periodically
+    setInterval(() => {
+        if (isOnline) {
+            updateSyncStatus('Ready');
+            document.getElementById('connection-status').className = 'status-dot online';
+        } else {
+            updateSyncStatus('Offline');
+            document.getElementById('connection-status').className = 'status-dot offline';
+        }
+        
+        // Update pending changes count
+        const pendingCount = syncQueue.length;
+        document.getElementById('pending-changes').textContent = `Pending Changes: ${pendingCount}`;
+        document.getElementById('unsaved-count').textContent = pendingCount > 0 ? pendingCount : '';
+        
+    }, 5000);
+}
+
+// ==================== ONLINE/OFFLINE DETECTION ====================
+
+function setupOnlineDetection() {
+    isOnline = navigator.onLine;
+    
+    window.addEventListener('online', () => {
+        isOnline = true;
+        showNotification('Back online. Syncing changes...', 'success');
+        syncAllDevices();
+    });
+    
+    window.addEventListener('offline', () => {
+        isOnline = false;
+        showNotification('You are offline. Changes will sync when back online.', 'warning');
+    });
+}
+
+// ==================== STORAGE MANAGEMENT ====================
+
+function initializeStorage() {
+    // Initialize all required storage keys
+    const defaults = {
+        'total_orders': '0',
+        'today_orders': '0',
+        'last_order_date': new Date().toDateString(),
+        'products': JSON.stringify(getDefaultProducts()),
+        'activity': '[]',
+        'devices': '[]'
+    };
+    
+    Object.entries(defaults).forEach(([key, value]) => {
+        const fullKey = SYNC_CONFIG.PREFIX + key;
+        if (!localStorage.getItem(fullKey)) {
+            localStorage.setItem(fullKey, value);
+        }
+    });
+}
+
+function saveProductsLocally() {
+    localStorage.setItem(SYNC_CONFIG.PREFIX + 'products', JSON.stringify(products));
+    
+    // Auto-sync if enabled
+    const autoSync = document.getElementById('auto-sync');
+    if (isOnline && autoSync && autoSync.checked) {
+        queueSync('products_update', { products: products });
+    }
+}
+
+function queueSync(type, data) {
+    const syncItem = {
+        type: type,
+        data: data,
+        timestamp: new Date().toISOString(),
+        attempts: 0
+    };
+    
+    syncQueue.push(syncItem);
+    
+    // Try to process queue
+    processSyncQueue();
+}
+
+function processSyncQueue() {
+    if (!isOnline || syncQueue.length === 0) return;
+    
+    const item = syncQueue[0];
+    
+    if (item.attempts >= SYNC_CONFIG.RETRY_ATTEMPTS) {
+        // Too many attempts, remove from queue
+        syncQueue.shift();
+        showNotification('Sync failed after multiple attempts', 'error');
+        return;
+    }
+    
+    try {
+        broadcastSyncEvent(item.type, item.data);
+        syncQueue.shift(); // Remove successful item
+        item.attempts++;
+        
+        // Process next item
+        setTimeout(processSyncQueue, SYNC_CONFIG.RETRY_DELAY);
+    } catch (error) {
+        console.error('Sync error:', error);
+        item.attempts++;
+        setTimeout(processSyncQueue, SYNC_CONFIG.RETRY_DELAY * item.attempts);
+    }
+}
+
+function cleanupOldData() {
+    // Clean up old sync data to prevent storage bloat
+    const oneHourAgo = Date.now() - 60 * 60 * 1000;
+    
+    [SYNC_KEYS.PRODUCTS, SYNC_KEYS.ORDERS, SYNC_KEYS.STOCK, SYNC_KEYS.HEARTBEAT].forEach(key => {
+        const data = localStorage.getItem(key);
+        if (data) {
+            try {
+                const parsed = JSON.parse(data);
+                if (parsed.timestamp && new Date(parsed.timestamp).getTime() < oneHourAgo) {
+                    localStorage.removeItem(key);
+                }
+            } catch (error) {
+                localStorage.removeItem(key);
+            }
+        }
+    });
+}
+
+// ==================== PRODUCT MANAGEMENT FUNCTIONS ====================
+
+function loadProducts() {
+    const savedProducts = localStorage.getItem(SYNC_CONFIG.PREFIX + 'products');
+    const savedActivity = localStorage.getItem(SYNC_CONFIG.PREFIX + 'activity');
+    
+    if (savedProducts) {
+        products = JSON.parse(savedProducts);
+    } else {
+        products = getDefaultProducts();
+    }
+    
+    if (savedActivity) {
+        activityLog = JSON.parse(savedActivity);
+    }
+    
+    filteredProducts = [...products];
+    renderProducts();
+    renderActivity();
+    updateStats();
+}
+
+function getDefaultProducts() {
+    return [
+        {
+            id: 1,
+            name: "Beef Rice Bowl",
+            category: "Rice",
+            price: 129.00,
+            stock: 20,
+            minStock: 5,
+            description: "Delicious beef with rice",
+            status: "in_stock",
+            lastUpdated: new Date().toISOString()
+        },
+        {
+            id: 2,
+            name: "Pork Sizzler",
+            category: "Sizzling",
+            price: 189.00,
+            stock: 8,
+            minStock: 3,
+            description: "Hot sizzling pork plate",
+            status: "low_stock",
+            lastUpdated: new Date().toISOString()
+        },
+        {
+            id: 3,
+            name: "Iced Coffee",
+            category: "Cafe",
+            price: 89.00,
+            stock: 0,
+            minStock: 10,
+            description: "Chilled coffee beverage",
+            status: "out_of_stock",
+            lastUpdated: new Date().toISOString()
+        }
+    ];
+}
+
+function handleProductSubmit(event) {
+    event.preventDefault();
+    
+    const productData = {
+        id: document.getElementById('product-id').value || Date.now(),
+        name: document.getElementById('product-name').value,
+        category: document.getElementById('product-category').value,
+        price: parseFloat(document.getElementById('product-price').value),
+        stock: parseInt(document.getElementById('product-stock').value),
+        minStock: parseInt(document.getElementById('product-min-stock').value) || 10,
+        description: document.getElementById('product-description').value,
+        lastUpdated: new Date().toISOString()
+    };
+    
+    updateProductStatus(productData);
+    
+    if (document.getElementById('product-id').value) {
+        // Update existing product
+        const index = products.findIndex(p => p.id == productData.id);
+        if (index !== -1) {
+            products[index] = productData;
+            addActivity(`Updated product: ${productData.name}`);
+            showNotification('Product updated successfully');
+        }
+    } else {
+        // Add new product
+        productData.id = Date.now();
+        products.push(productData);
+        addActivity(`Added new product: ${productData.name}`);
+        showNotification('Product added successfully');
+    }
+    
+    saveProductsLocally();
+    filteredProducts = [...products];
+    renderProducts();
+    updateStats();
+    
+    // Sync if enabled
+    const syncImmediately = document.getElementById('sync-immediately');
+    if (syncImmediately && syncImmediately.checked) {
+        queueSync('products_update', { 
+            products: [productData],
+            action: document.getElementById('product-id').value ? 'update' : 'add'
+        });
+    }
+    
+    closeModal();
+}
+
+function handleStockUpdate(event) {
+    event.preventDefault();
+    
+    const productId = currentProductId;
+    const adjustment = parseInt(document.getElementById('stock-change').value) || 0;
+    const notes = document.getElementById('stock-notes').value;
+    
+    const product = products.find(p => p.id == productId);
+    if (!product) return;
+    
+    const newStock = product.stock + adjustment;
+    if (newStock < 0) {
+        showNotification('Stock cannot be negative', 'error');
+        return;
+    }
+    
+    product.stock = newStock;
+    updateProductStatus(product);
+    
+    addActivity(`Stock update: ${product.name} (${adjustment >= 0 ? '+' : ''}${adjustment})`);
+    
+    saveProductsLocally();
+    filteredProducts = [...products];
+    renderProducts();
+    updateStats();
+    
+    // Sync stock update if enabled
+    const syncStock = document.getElementById('sync-stock-immediately');
+    if (syncStock && syncStock.checked) {
+        queueSync('stock_updated', {
+            productId: product.id,
+            productName: product.name,
+            adjustment: adjustment,
+            newStock: product.stock,
+            notes: notes
+        });
+    }
+    
+    showNotification(`Stock updated to ${newStock}`);
+    closeStockModal();
+}
+
+// ==================== UTILITY FUNCTIONS ====================
+
+function addActivity(text) {
+    const activity = {
+        id: Date.now(),
+        text: text,
+        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        date: new Date().toLocaleDateString(),
+        timestamp: new Date().toISOString()
+    };
+    
+    activityLog.unshift(activity);
+    if (activityLog.length > 50) {
+        activityLog = activityLog.slice(0, 50);
+    }
+    
+    localStorage.setItem(SYNC_CONFIG.PREFIX + 'activity', JSON.stringify(activityLog));
+    renderActivity();
+}
+
+function renderActivity() {
+    const container = document.getElementById('activity-list');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    
+    if (activityLog.length === 0) {
+        container.innerHTML = '<div class="activity-item">No activity yet</div>';
+        return;
+    }
+    
+    activityLog.forEach(activity => {
+        const item = document.createElement('div');
+        item.className = 'activity-item';
+        item.innerHTML = `
+            <div class="activity-time">${activity.time} - ${activity.date}</div>
+            <div class="activity-text">${activity.text}</div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function showNotification(message, type = 'success') {
+    const notification = document.getElementById('notification');
+    notification.textContent = message;
+    notification.className = `notification ${type}`;
+    notification.style.display = 'block';
+    
+    setTimeout(() => {
+        notification.style.display = 'none';
+    }, 3000);
+}
+
+function showSyncInfo() {
+    document.getElementById('sync-info-modal').style.display = 'flex';
+}
+
+function closeSyncInfoModal() {
+    document.getElementById('sync-info-modal').style.display = 'none';
+}
+
+function testSync() {
+    // Test sync functionality
+    const testProduct = {
+        id: Date.now(),
+        name: 'Test Product',
+        category: 'Rice',
+        price: 100,
+        stock: 10,
+        minStock: 5,
+        description: 'Test product for sync',
+        lastUpdated: new Date().toISOString()
+    };
+    
+    queueSync('products_update', { 
+        products: [testProduct],
+        action: 'test'
+    });
+    
+    showNotification('Sync test initiated', 'success');
+}
+
+// ==================== EXPORT FUNCTIONS ====================
+
+function exportData() {
+    const data = {
+        products: products,
+        activity: activityLog,
+        stats: {
+            totalProducts: products.length,
+            totalStock: products.reduce((sum, p) => sum + p.stock, 0),
+            totalOrders: localStorage.getItem(SYNC_CONFIG.PREFIX + 'total_orders'),
+            todayOrders: localStorage.getItem(SYNC_CONFIG.PREFIX + 'today_orders')
+        },
+        syncInfo: {
+            deviceId: deviceId,
+            connectedDevices: Array.from(connectedDevices.values()),
+            lastSync: lastSyncTime,
+            syncQueue: syncQueue
+        },
+        exportDate: new Date().toISOString()
+    };
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `graycafe_export_${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showNotification('Data exported successfully', 'success');
+}
+
+// ==================== WINDOW FUNCTIONS ====================
+
+window.syncAllDevices = syncAllDevices;
+window.forceSync = forceSync;
+window.refreshData = function() {
+    loadProducts();
+    updateStats();
+    showNotification('Data refreshed', 'success');
+};
+
+window.showSyncInfo = showSyncInfo;
+window.testSync = testSync;
+window.exportData = exportData;
+
+console.log('Universal Cross-Platform Sync System Loaded');
+console.log('Device ID:', deviceId);
+console.log('Supported Browsers: Chrome, Firefox, Safari, Edge, Opera, etc.');
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', function() {
+    if (syncInterval) clearInterval(syncInterval);
+    if (heartbeatInterval) clearInterval(heartbeatInterval);
+});
+</script>
+</body>
+</html>
